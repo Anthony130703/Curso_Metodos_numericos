@@ -1,0 +1,128 @@
+#Ejercicios de integracion numerica II
+import math
+import matplotlib.pyplot as plt
+from modelos import CuadraturaGaussLaguerre, CuadraturaGaussLobattoLegendre, CuadraturaGaussRadauLegendre, CuadraturaGaussLegendre
+
+#Definimos la función del integrando
+def f_pi(x):
+    return 4.0 / (1.0 + x * x)
+
+def ejercicio1():
+    puntos = [3, 4, 5]
+
+    errores_gl = []
+    errores_grl = []
+    errores_gll = []
+
+    print(f"{'Nodos':<6} | {'Regla':<5} | {'Valor obtenido (I)':<18} | {'Error absoluto |I - pi|'}")
+    print("-" * 62)
+
+    for n in puntos:
+        gl = CuadraturaGaussLegendre(f_pi, 0.0, 1.0, num_nodos=n)
+        grl = CuadraturaGaussRadauLegendre(f_pi, 0.0, 1.0, num_nodos=n)
+        gll = CuadraturaGaussLobattoLegendre(f_pi, 0.0, 1.0, num_nodos=n)
+        
+        err_gl = abs(gl.resultado - math.pi)
+        err_grl = abs(grl.resultado - math.pi)
+        err_gll = abs(gll.resultado - math.pi)
+        
+        errores_gl.append(err_gl)
+        errores_grl.append(err_grl)
+        errores_gll.append(err_gll)
+        
+        print(f"{n:<6} | {'GL':<5} | {gl.resultado:<18.10f} | {err_gl:.2e}")
+        print(f"{n:<6} | {'GRL':<5} | {grl.resultado:<18.10f} | {err_grl:.2e}")
+        print(f"{n:<6} | {'GLL':<5} | {gll.resultado:<18.10f} | {err_gll:.2e}")
+        print("-" * 62)
+
+    # Gráfica del error en escala semilogarítmica
+    plt.figure(figsize=(7, 4.5))
+    plt.semilogy(puntos, errores_gl, 'o-', label='GL (exactitud 2N+1)')
+    plt.semilogy(puntos, errores_grl, 's-', label='GRL (exactitud 2N)')
+    plt.semilogy(puntos, errores_gll, '^-', label='GLL (exactitud 2N-1)')
+
+    plt.xticks(puntos)
+    plt.xlabel('Número de nodos (N + 1)')
+    plt.ylabel('Error absoluto $|I - \\pi|$')
+    plt.title('Convergencia para $\\pi = \\int_0^1 \\frac{4}{1+x^2} dx$')
+    plt.grid(True, which='both', linestyle='--', alpha=0.6)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+    
+#Función g(x) para Gauss-Laguerre
+def g_planck(x):
+    return (x ** 3) / (1.0 - math.exp(-x))
+
+# Integrando transformado a [-1, 1] para Gauss-Legendre con x = (1 + xi) / (1 - xi)
+def f_planck_gl(xi):
+    x = (1.0 + xi) / (1.0 - xi)
+    dx_dxi = 2.0 / ((1.0 - xi) ** 2)
+    return ((x ** 3) * math.exp(-x) / (1.0 - math.exp(-x))) * dx_dxi
+
+def ejercicio2():
+    #solucion Item b
+    print("Item (b): ")
+    for n in [2, 3, 4, 5]:
+        glag = CuadraturaGaussLaguerre(g_planck, num_nodos=n)
+        print(f"N+1 = {n} | Suma de pesos = {sum(glag.pesos):.10f}")
+        print("   Nodos:", [round(x, 6) for x in glag.nodos])
+        print("   Pesos:", [round(w, 6) for w in glag.pesos])
+        
+    #Solucion item c
+    print("Item (c): ")
+    valor_exacto = (math.pi ** 4) / 15.0
+    lista_n = list(range(2, 21))
+    errores_lag = []
+    errores_gl = []
+
+    for n in lista_n:
+        glag = CuadraturaGaussLaguerre(g_planck, num_nodos=n)
+        gl = CuadraturaGaussLegendre(f_planck_gl, -1.0, 1.0, num_nodos=n)
+        
+        errores_lag.append(abs(glag.resultado - valor_exacto))
+        errores_gl.append(abs(gl.resultado - valor_exacto))
+
+    plt.figure(figsize=(8, 4.8))
+    plt.semilogy(lista_n, errores_lag, 'o-', label='Gauss-Laguerre')
+    plt.semilogy(lista_n, errores_gl, 's--', label='Gauss-Legendre con $x=(1+\\xi)/(1-\\xi)$')
+    plt.xticks(lista_n)
+    plt.xlabel('Número de nodos (N + 1)')
+    plt.ylabel('Error absoluto $|I_N - \\pi^4/15|$')
+    plt.title('Convergencia: Integral de radiación de cuerpo negro')
+    plt.grid(True, which='both', linestyle='--', alpha=0.6)
+    plt.legend()
+    plt.tight_layout()
+    plt.show()
+    
+    #Solucion item d
+    h = 6.62607015e-34      # J*s
+    k_B = 1.380649e-23      # J/K
+    c = 299792458.0         # m/s
+    sigma_codata = 5.670374419e-8
+
+    # Usamos el resultado con 20 nodos de Gauss-Laguerre
+    glag_20 = CuadraturaGaussLaguerre(g_planck, num_nodos=20)
+    I_num = glag_20.resultado
+
+    sigma_num = (2.0 * math.pi * (k_B ** 4)) / ((c ** 2) * (h ** 3)) * I_num
+    err_rel_sigma = abs(sigma_num - sigma_codata) / sigma_codata
+
+    print("Item (d): ")
+    print(f"Integral numérica (20 nodos): {I_num:.12f}")
+    print(f"Valor exacto (pi^4 / 15)    : {valor_exacto:.12f}")
+    print(f"sigma calculada : {sigma_num:.10e} W m^-2 K^-4")
+    print(f"sigma CODATA    : {sigma_codata:.10e} W m^-2 K^-4")
+    print(f"Error relativo  : {err_rel_sigma:.2e}")
+    
+    #Solucion item e
+    R_sol = 6.957e8   # m
+    T_sol = 5772.0    # K
+    L_sol = 4.0 * math.pi * (R_sol ** 2) * sigma_num * (T_sol ** 4)
+
+    print("Item (e): ")
+    print(f"L_sol = {L_sol:.6e} W")
+
+
+#ejercicio1()
+ejercicio2()

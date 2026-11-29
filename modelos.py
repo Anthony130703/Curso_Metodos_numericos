@@ -143,9 +143,16 @@ def newtonRaphson(funcion, Dfuncion , x0:float , tolerancia ,max_iter = 100):
         xr = xr_old - ((funcion(xr_old))/(df))
 
         #Calculando el error desde la primera vuelta
-        if xr != 0: #Esto lo hacemos para cuidarnos de la division por cero
-            ea = abs((xr - xr_old)/ xr)
-            errores_historial.append(ea)
+        # if xr != 0: #Esto lo hacemos para cuidarnos de la division por cero
+        #     ea = abs((xr - xr_old)/ xr)
+        #     errores_historial.append(ea)
+        
+        #Mejorando el calculo del error con un mejor comparacion, para utilizarlo en casos mas generales
+        if abs(xr) > 1e-12:
+            ea = abs((xr - xr_old) / xr)
+        else:
+            ea = abs(xr - xr_old)
+        errores_historial.append(ea)
 
         iteracion += 1
 
@@ -1281,3 +1288,341 @@ class IntegracionRomberg:
             for valor in self.tabla[i]:
                 fila_texto = fila_texto + f"{valor:10.6f}  "
             print(fila_texto)
+            
+#Integracion numerica por cuadratura de gauss
+
+class CuadraturaGaussLegendre:
+    def __init__(self, f, a, b, num_nodos):
+        self.f = f
+        self.a = a
+        self.b = b
+        self.num_nodos = num_nodos
+        
+        self.nodos = []
+        self.pesos = []
+        self.resultado = 0.0
+        
+        self.calcular_nodos_y_pesos()
+        self.resultado = self.integrar()
+
+    def evaluar_legendre(self, n, x):
+        if n == 0:
+            return 1.0, 0.0
+        if n == 1:
+            return x, 1.0
+            
+        p_ant = 1.0
+        p_act = x
+        
+        for k in range(1, n):
+            p_sig = ((2 * k + 1) * x * p_act - k * p_ant) / (k + 1)
+            p_ant = p_act
+            p_act = p_sig
+            
+        derivada = n * (p_ant - x * p_act) / (1.0 - x * x)
+        return p_act, derivada
+
+    def calcular_nodos_y_pesos(self):
+        # Funciones puente para pasarle a tu newtonRaphson
+        def P(x):
+            val, _ = self.evaluar_legendre(self.num_nodos, x)
+            return val
+            
+        def dP(x):
+            _, der = self.evaluar_legendre(self.num_nodos, x)
+            return der
+        
+        # Aislamiento de raíces en (-1, 1)
+        pasos = 200 * self.num_nodos
+        x_min = -0.99999
+        x_max = 0.99999
+        dx = (x_max - x_min) / pasos
+        
+        for i in range(pasos):
+            x_izq = x_min + i * dx
+            x_der = x_izq + dx
+            
+            p_izq = P(x_izq)
+            p_der = P(x_der)
+            
+            if p_izq == 0.0:
+                self.nodos.append(x_izq)
+            elif p_izq * p_der < 0.0:
+                x0 = (x_izq + x_der) / 2.0
+                raiz, _, _ = newtonRaphson(P, dP, x0, tolerancia=1e-12)
+                self.nodos.append(raiz)
+                
+        # Cálculo de pesos con la fórmula cerrada
+        for x_j in self.nodos:
+            dp = dP(x_j)
+            w_j = 2.0 / ((1.0 - x_j * x_j) * (dp * dp))
+            self.pesos.append(w_j)
+
+    def integrar(self):
+        mitad_ancho = (self.b - self.a) / 2.0
+        centro = (self.a + self.b) / 2.0
+        suma = 0.0
+        
+        for j in range(len(self.nodos)):
+            x_real = mitad_ancho * self.nodos[j] + centro
+            suma = suma + self.pesos[j] * self.f(x_real)
+            
+        return mitad_ancho * suma
+
+class CuadraturaGaussRadauLegendre:
+    def __init__(self, f, a, b, num_nodos):
+        self.f = f
+        self.a = a
+        self.b = b
+        self.num_nodos = num_nodos
+        self.N = num_nodos - 1
+        
+        self.nodos = []
+        self.pesos = []
+        self.resultado = 0.0
+        
+        self.calcular_nodos_y_pesos()
+        self.resultado = self.integrar()
+
+    def evaluar_legendre(self, n, x):
+        if n == 0:
+            return 1.0, 0.0
+        if n == 1:
+            return x, 1.0
+            
+        p_ant = 1.0
+        p_act = x
+        
+        for k in range(1, n):
+            p_sig = ((2 * k + 1) * x * p_act - k * p_ant) / (k + 1)
+            p_ant = p_act
+            p_act = p_sig
+            
+        # Si x = -1, evitamos dividir entre (1 - x^2) = 0
+        if abs(1.0 - x * x) < 1e-14:
+            derivada = 0.0
+        else:
+            derivada = n * (p_ant - x * p_act) / (1.0 - x * x)
+            
+        return p_act, derivada
+
+    def calcular_nodos_y_pesos(self):
+        # 1. El primer nodo siempre es el extremo izquierdo
+        self.nodos.append(-1.0)
+        
+        # 2. Funciones puente para g(x) = L_N(x) + L_{N+1}(x) y su derivada
+        def g(x):
+            p_n, _ = self.evaluar_legendre(self.N, x)
+            p_n1, _ = self.evaluar_legendre(self.N + 1, x)
+            return p_n + p_n1
+            
+        def dg(x):
+            _, dp_n = self.evaluar_legendre(self.N, x)
+            _, dp_n1 = self.evaluar_legendre(self.N + 1, x)
+            return dp_n + dp_n1
+
+        # Aislamiento de las N raíces interiores en (-1, 1)
+        pasos = 200 * self.num_nodos
+        x_min = -0.99999
+        x_max = 0.99999
+        dx = (x_max - x_min) / pasos
+        
+        for i in range(pasos):
+            x_izq = x_min + i * dx
+            x_der = x_izq + dx
+            
+            g_izq = g(x_izq)
+            g_der = g(x_der)
+            
+            if g_izq == 0.0:
+                self.nodos.append(x_izq)
+            elif g_izq * g_der < 0.0:
+                x0 = (x_izq + x_der) / 2.0
+                raiz, _, _ = newtonRaphson(g, dg, x0, tolerancia=1e-12)
+                self.nodos.append(raiz)
+                
+        # 3. Cálculo de pesos de GRL
+        for x_j in self.nodos:
+            p_n, _ = self.evaluar_legendre(self.N, x_j)
+            w_j = (1.0 / (self.num_nodos ** 2)) * ((1.0 - x_j) / (p_n * p_n))
+            self.pesos.append(w_j)
+
+    def integrar(self):
+        mitad_ancho = (self.b - self.a) / 2.0
+        centro = (self.a + self.b) / 2.0
+        suma = 0.0
+        
+        for j in range(len(self.nodos)):
+            x_real = mitad_ancho * self.nodos[j] + centro
+            suma = suma + self.pesos[j] * self.f(x_real)
+            
+        return mitad_ancho * suma
+
+class CuadraturaGaussLobattoLegendre:
+    def __init__(self, f, a, b, num_nodos):
+        self.f = f
+        self.a = a
+        self.b = b
+        self.num_nodos = num_nodos
+        self.N = num_nodos - 1
+        
+        self.nodos = []
+        self.pesos = []
+        self.resultado = 0.0
+        
+        if self.num_nodos < 2:
+            print("Error: GLL requiere al menos 2 nodos (los dos extremos).")
+        else:
+            self.calcular_nodos_y_pesos()
+            self.resultado = self.integrar()
+
+    def evaluar_legendre(self, n, x):
+        if n == 0:
+            return 1.0, 0.0, 0.0
+        if n == 1:
+            return x, 1.0, 0.0
+            
+        p_ant = 1.0
+        p_act = x
+        
+        for k in range(1, n):
+            p_sig = ((2 * k + 1) * x * p_act - k * p_ant) / (k + 1)
+            p_ant = p_act
+            p_act = p_sig
+            
+        # Evitamos división por cero en los extremos x = -1 y x = 1
+        if abs(1.0 - x * x) < 1e-14:
+            dp = 0.0
+            d2p = 0.0
+        else:
+            dp = n * (p_ant - x * p_act) / (1.0 - x * x)
+            d2p = (2.0 * x * dp - n * (n + 1) * p_act) / (1.0 - x * x)
+            
+        return p_act, dp, d2p
+
+    def calcular_nodos_y_pesos(self):
+        # 1. Extremo izquierdo fijo
+        self.nodos.append(-1.0)
+        
+        # 2. Si hay más de 2 nodos, buscamos las N-1 raíces interiores de L'_N(x)
+        if self.num_nodos > 2:
+            def dL(x):
+                _, dp, _ = self.evaluar_legendre(self.N, x)
+                return dp
+                
+            def d2L(x):
+                _, _, d2p = self.evaluar_legendre(self.N, x)
+                return d2p
+
+            pasos = 200 * self.num_nodos
+            x_min = -0.99999
+            x_max = 0.99999
+            dx = (x_max - x_min) / pasos
+            
+            for i in range(pasos):
+                x_izq = x_min + i * dx
+                x_der = x_izq + dx
+                
+                val_izq = dL(x_izq)
+                val_der = dL(x_der)
+                
+                if val_izq == 0.0:
+                    self.nodos.append(x_izq)
+                elif val_izq * val_der < 0.0:
+                    x0 = (x_izq + x_der) / 2.0
+                    raiz, _, _ = newtonRaphson(dL, d2L, x0, tolerancia=1e-12)
+                    self.nodos.append(raiz)
+                    
+        # Extremo derecho fijo
+        self.nodos.append(1.0)
+        
+        # 3. Cálculo de pesos de GLL
+        for x_j in self.nodos:
+            p_n, _, _ = self.evaluar_legendre(self.N, x_j)
+            w_j = 2.0 / (self.N * (self.N + 1) * (p_n * p_n))
+            self.pesos.append(w_j)
+
+    def integrar(self):
+        mitad_ancho = (self.b - self.a) / 2.0
+        centro = (self.a + self.b) / 2.0
+        suma = 0.0
+        
+        for j in range(len(self.nodos)):
+            x_real = mitad_ancho * self.nodos[j] + centro
+            suma = suma + self.pesos[j] * self.f(x_real)
+            
+        return mitad_ancho * suma
+
+class CuadraturaGaussLaguerre:
+    def __init__(self, g, num_nodos):
+        self.g = g
+        self.num_nodos = num_nodos
+        self.N = num_nodos - 1
+        
+        self.nodos = []
+        self.pesos = []
+        self.resultado = 0.0
+        
+        self.calcular_nodos_y_pesos()
+        self.resultado = self.integrar()
+
+    def evaluar_laguerre(self, n, x):
+        if n == 0:
+            return 1.0, 0.0
+        if n == 1:
+            return 1.0 - x, -1.0
+            
+        l_ant = 1.0
+        l_act = 1.0 - x
+        
+        for k in range(1, n):
+            l_sig = ((2 * k + 1 - x) * l_act - k * l_ant) / (k + 1)
+            l_ant = l_act
+            l_act = l_sig
+            
+        derivada = (n / x) * (l_act - l_ant)
+        return l_act, derivada
+
+    def calcular_nodos_y_pesos(self):
+        def L(x):
+            val, _ = self.evaluar_laguerre(self.num_nodos, x)
+            return val
+            
+        def dL(x):
+            _, der = self.evaluar_laguerre(self.num_nodos, x)
+            return der
+
+        # Aislamiento de raíces en (0, 4N + 6)
+        x_min = 1e-6
+        x_max = 4.0 * self.N + 6.0
+        pasos = 250 * self.num_nodos
+        dx = (x_max - x_min) / pasos
+        
+        for i in range(pasos):
+            x_izq = x_min + i * dx
+            x_der = x_izq + dx
+            
+            l_izq = L(x_izq)
+            l_der = L(x_der)
+            
+            if l_izq == 0.0:
+                self.nodos.append(x_izq)
+            elif l_izq * l_der < 0.0:
+                x0 = (x_izq + x_der) / 2.0
+                raiz, _, _ = newtonRaphson(L, dL, x0, tolerancia=1e-12)
+                self.nodos.append(raiz)
+                
+        # Cálculo de pesos de Gauss-Laguerre
+        for x_j in self.nodos:
+            dl = dL(x_j)
+            w_j = 1.0 / (x_j * dl * dl)
+            self.pesos.append(w_j)
+
+    def integrar(self):
+        suma = 0.0
+        for j in range(len(self.nodos)):
+            suma = suma + self.pesos[j] * self.g(self.nodos[j])
+        return suma
+    
+#Diferenciacion numerica
+
