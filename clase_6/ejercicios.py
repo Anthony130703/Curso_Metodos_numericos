@@ -168,8 +168,8 @@ def ejercicio3():
     plt.legend()
     plt.show()
 
-#ejercicio1()
-#ejercicio2()
-#ejercico2Interpolacion()
+# ejercicio1()
+# ejercicio2()
+# ejercico2Interpolacion()
 ejercicio3()
 #verificar_malla()

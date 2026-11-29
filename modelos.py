@@ -1119,3 +1119,165 @@ class RegresionNoLineal:
             resultado.append(suma)
 
         return resultado
+    
+#Integracion numerica
+class IntegracionTrapecio:
+    def __init__(self, f=None, a=None, b=None, n=1, x_datos=None, y_datos=None):
+        self.f = f
+        self.a = a
+        self.b = b
+        self.n = n
+        self.x = x_datos
+        self.y = y_datos
+        self.resultado = 0.0
+        
+        #Verificando los tipos de datos entregados y resolviendo segun esa informacion
+        if self.f is not None:
+            self.resultado = self.calcular_funcion()
+        elif self.x is not None and self.y is not None:
+            self.resultado = self.calcular_datos()
+
+    def calcular_funcion(self):
+        h = (self.b - self.a) / self.n
+        suma = self.f(self.a) + self.f(self.b)
+        
+        for i in range(1, self.n):
+            x_i = self.a + i * h
+            suma = suma + 2.0 * self.f(x_i)
+            
+        return (h / 2.0) * suma
+
+    def calcular_datos(self):
+        n_tramos = len(self.x) - 1
+        suma = 0.0
+        
+        for i in range(1, n_tramos + 1):
+            base = self.x[i] - self.x[i - 1]
+            altura_promedio = (self.y[i - 1] + self.y[i]) / 2.0
+            suma = suma + base * altura_promedio
+            
+        return suma
+    
+class IntegracionSimpson13:
+    def __init__(self, f, a, b, n=2):
+        self.f = f
+        self.a = a
+        self.b = b
+        self.n = n
+        self.resultado = 0.0
+        
+        if self.n % 2 == 0:
+            self.resultado = self.calcular()
+        else:
+            print("Error: Para Simpson 1/3, el número de segmentos n debe ser par.")
+
+    def calcular(self):
+        h = (self.b - self.a) / self.n
+        suma = self.f(self.a) + self.f(self.b)
+        
+        for i in range(1, self.n):
+            x_i = self.a + i * h
+            if i % 2 != 0:
+                suma = suma + 4.0 * self.f(x_i)
+            else:
+                suma = suma + 2.0 * self.f(x_i)
+                
+        return (h / 3.0) * suma
+    
+class IntegracionSimpson38:
+    def __init__(self, f, a, b, n=3):
+        self.f = f
+        self.a = a
+        self.b = b
+        self.n = n
+        self.resultado = 0.0
+        
+        if self.n % 3 == 0:
+            self.resultado = self.calcular()
+        else:
+            print("Error: Para Simpson 3/8, el número de segmentos n debe ser múltiplo de 3.")
+
+    def calcular(self):
+        h = (self.b - self.a) / self.n
+        suma = self.f(self.a) + self.f(self.b)
+        
+        for i in range(1, self.n):
+            x_i = self.a + i * h
+            if i % 3 == 0:
+                suma = suma + 2.0 * self.f(x_i)
+            else:
+                suma = suma + 3.0 * self.f(x_i)
+                
+        return (3.0 * h / 8.0) * suma
+    
+class ExtrapolacionRichardson:
+    def __init__(self, f, a, b, n1, n2):
+        self.f = f
+        self.a = a
+        self.b = b
+        self.n1 = n1
+        self.n2 = n2
+        
+        self.h1 = (b - a) / n1
+        self.h2 = (b - a) / n2
+        
+        self.I1 = IntegracionTrapecio(f=f, a=a, b=b, n=n1).resultado
+        self.I2 = IntegracionTrapecio(f=f, a=a, b=b, n=n2).resultado
+        
+        self.resultado = self.calcular()
+
+    def calcular(self):
+        relacion = (self.h1 / self.h2) ** 2
+        return self.I2 + (1.0 / (relacion - 1.0)) * (self.I2 - self.I1)
+      
+
+class IntegracionRomberg:
+    def __init__(self, f, a, b, tolerancia=0.5, max_iter=10):
+        self.f = f
+        self.a = a
+        self.b = b
+        self.tolerancia = tolerancia
+        self.max_iter = max_iter
+        self.tabla = []
+        self.error = 100.0
+        self.resultado = 0.0
+        
+        self.calcular()
+
+    def calcular(self):
+        i = 0
+        continuar = True
+        
+        while continuar and i < self.max_iter:
+            n = 2 ** i
+            fila = [0.0] * (i + 1)
+            
+            # Nivel 0: Regla del trapecio compuesto con n = 2^i segmentos
+            fila[0] = IntegracionTrapecio(f=self.f, a=self.a, b=self.b, n=n).resultado
+            
+            # Niveles 1 en adelante: Extrapolación de Richardson
+            for k in range(1, i + 1):
+                factor = 4 ** k
+                I_mas_exacta = fila[k - 1]
+                I_menos_exacta = self.tabla[i - 1][k - 1]
+                fila[k] = (factor * I_mas_exacta - I_menos_exacta) / (factor - 1.0)
+                
+            self.tabla.append(fila)
+            self.resultado = fila[i]
+            
+            # Cálculo del error relativo porcentual aproximado (desde la fila 1)
+            if i > 0:
+                anterior = self.tabla[i - 1][i - 1]
+                self.error = abs((self.resultado - anterior) / self.resultado) * 100.0
+                if self.error < self.tolerancia:
+                    continuar = False
+                    
+            i = i + 1
+
+    def mostrar_tabla(self):
+        print("Tabla de Romberg:")
+        for i in range(len(self.tabla)):
+            fila_texto = f"n={2**i:<3} | "
+            for valor in self.tabla[i]:
+                fila_texto = fila_texto + f"{valor:10.6f}  "
+            print(fila_texto)

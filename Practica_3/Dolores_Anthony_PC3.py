@@ -767,6 +767,6 @@ def ejercicio3():
     plt.show()
 
         
-ejercicio1()
-ejercicio2()
+# ejercicio1()
+# ejercicio2()
 ejercicio3()
