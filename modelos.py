@@ -1626,3 +1626,136 @@ class CuadraturaGaussLaguerre:
     
 #Diferenciacion numerica
 
+class DiferenciacionFuncion:
+    def __init__(self, f, h):
+        self.f = f
+        self.h = h
+
+    def forward(self, x, orden_derivada=1, error="O(h2)", h=None):
+        if h is None:
+            h = self.h
+        f = self.f
+
+        if orden_derivada == 1:
+            if error == "O(h)":
+                return (f(x + h) - f(x)) / h
+            elif error == "O(h2)":
+                return (-f(x + 2.0 * h) + 4.0 * f(x + h) - 3.0 * f(x)) / (2.0 * h)
+
+        elif orden_derivada == 2:
+            if error == "O(h)":
+                return (f(x + 2.0 * h) - 2.0 * f(x + h) + f(x)) / (h * h)
+            elif error == "O(h2)":
+                return (-f(x + 3.0 * h) + 4.0 * f(x + 2.0 * h) - 5.0 * f(x + h) + 2.0 * f(x)) / (h * h)
+
+        print("Error: combinación de orden_derivada y error no soportada.")
+        return None
+
+    def backward(self, x, orden_derivada=1, error="O(h2)", h=None):
+        if h is None:
+            h = self.h
+        f = self.f
+
+        if orden_derivada == 1:
+            if error == "O(h)":
+                return (f(x) - f(x - h)) / h
+            elif error == "O(h2)":
+                return (3.0 * f(x) - 4.0 * f(x - h) + f(x - 2.0 * h)) / (2.0 * h)
+
+        elif orden_derivada == 2:
+            if error == "O(h)":
+                return (f(x) - 2.0 * f(x - h) + f(x - 2.0 * h)) / (h * h)
+            elif error == "O(h2)":
+                return (2.0 * f(x) - 5.0 * f(x - h) + 4.0 * f(x - 2.0 * h) - f(x - 3.0 * h)) / (h * h)
+
+        print("Error: combinación de orden_derivada y error no soportada.")
+        return None
+
+    def centrada(self, x, orden_derivada=1, error="O(h2)", h=None):
+        if h is None:
+            h = self.h
+        f = self.f
+
+        if orden_derivada == 1:
+            if error == "O(h2)":
+                return (f(x + h) - f(x - h)) / (2.0 * h)
+            elif error == "O(h4)":
+                return (-f(x + 2.0 * h) + 8.0 * f(x + h) - 8.0 * f(x - h) + f(x - 2.0 * h)) / (12.0 * h)
+
+        elif orden_derivada == 2:
+            if error == "O(h2)":
+                return (f(x + h) - 2.0 * f(x) + f(x - h)) / (h * h)
+            elif error == "O(h4)":
+                return (-f(x + 2.0 * h) + 16.0 * f(x + h) - 30.0 * f(x) + 16.0 * f(x - h) - f(x - 2.0 * h)) / (12.0 * h * h)
+
+        print("Error: combinación de orden_derivada y error no soportada.")
+        return None
+
+    def richardson(self, x, orden_derivada=1):
+        # Combina centrada O(h^2) con paso h y con paso h/2 para obtener O(h^4)
+        d_h = self.centrada(x, orden_derivada=orden_derivada, error="O(h2)", h=self.h)
+        d_h2 = self.centrada(x, orden_derivada=orden_derivada, error="O(h2)", h=self.h / 2.0)
+        return (4.0 / 3.0) * d_h2 - (1.0 / 3.0) * d_h
+    
+class DiferenciacionDatos:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+        self.n = len(y)
+        self.h = x[1] - x[0]
+
+    def primera_derivada(self, error="O(h2)"):
+        if self.n < 3 and error == "O(h2)":
+            print("Error: se necesitan al menos 3 datos para O(h2).")
+            return None
+
+        y = self.y
+        h = self.h
+        n = self.n
+        dy = []
+
+        for i in range(n):
+            if i == 0:
+                if error == "O(h)":
+                    val = (y[1] - y[0]) / h
+                else:
+                    val = (-y[2] + 4.0 * y[1] - 3.0 * y[0]) / (2.0 * h)
+            elif i == n - 1:
+                if error == "O(h)":
+                    val = (y[n - 1] - y[n - 2]) / h
+                else:
+                    val = (3.0 * y[n - 1] - 4.0 * y[n - 2] + y[n - 3]) / (2.0 * h)
+            else:
+                val = (y[i + 1] - y[i - 1]) / (2.0 * h)
+
+            dy.append(val)
+
+        return dy
+
+    def segunda_derivada(self, error="O(h2)"):
+        if self.n < 4 and error == "O(h2)":
+            print("Error: se necesitan al menos 4 datos para O(h2).")
+            return None
+
+        y = self.y
+        h = self.h
+        n = self.n
+        d2y = []
+
+        for i in range(n):
+            if i == 0:
+                if error == "O(h)":
+                    val = (y[2] - 2.0 * y[1] + y[0]) / (h * h)
+                else:
+                    val = (-y[3] + 4.0 * y[2] - 5.0 * y[1] + 2.0 * y[0]) / (h * h)
+            elif i == n - 1:
+                if error == "O(h)":
+                    val = (y[n - 1] - 2.0 * y[n - 2] + y[n - 3]) / (h * h)
+                else:
+                    val = (2.0 * y[n - 1] - 5.0 * y[n - 2] + 4.0 * y[n - 3] - y[n - 4]) / (h * h)
+            else:
+                val = (y[i + 1] - 2.0 * y[i] + y[i - 1]) / (h * h)
+
+            d2y.append(val)
+
+        return d2y
