@@ -1759,3 +1759,311 @@ class DiferenciacionDatos:
             d2y.append(val)
 
         return d2y
+
+#Metodos para la solucion de ecuaciones diferenciales ordinarias
+
+class SolucionadorEDO:
+    def __init__(self, f, x0, y0, xf, h):
+        self.f = f
+        self.x0 = x0
+        self.y0 = y0
+        self.xf = xf
+        self.h = h
+        self.num_pasos = int(round((xf - x0) / h))
+
+    def paso_euler(self, x, y, h):
+        pendiente_inicial = self.f(x, y)
+        return y + pendiente_inicial * h
+
+    def paso_heun(self, x, y, h):
+        pendiente_inicial = self.f(x, y)
+        y_predicho = y + pendiente_inicial * h
+        pendiente_final = self.f(x + h, y_predicho)
+        pendiente_promedio = 0.5 * (pendiente_inicial + pendiente_final)
+        return y + pendiente_promedio * h
+
+    def paso_heun_iter(self, x, y, h, tolerancia=0.01, max_iteraciones=20):
+        pendiente_inicial = self.f(x, y)
+        y_predicho = y + pendiente_inicial * h
+        error_aprox = 100.0
+        iteracion = 0
+
+        while error_aprox > tolerancia and iteracion < max_iteraciones:
+            y_anterior = y_predicho
+            pendiente_final = self.f(x + h, y_predicho)
+            pendiente_promedio = 0.5 * (pendiente_inicial + pendiente_final)
+            y_predicho = y + pendiente_promedio * h
+            iteracion = iteracion + 1
+
+            if y_predicho != 0.0:
+                error_aprox = abs((y_predicho - y_anterior) / y_predicho) * 100.0
+            else:
+                error_aprox = 0.0
+
+        return y_predicho
+
+    def paso_punto_medio(self, x, y, h):
+        pendiente_inicial = self.f(x, y)
+        y_medio = y + pendiente_inicial * (0.5 * h)
+        pendiente_media = self.f(x + 0.5 * h, y_medio)
+        return y + pendiente_media * h
+
+    def paso_ralston(self, x, y, h):
+        pendiente_inicial = self.f(x, y)
+        y_tres_cuartos = y + pendiente_inicial * (0.75 * h)
+        pendiente_tres_cuartos = self.f(x + 0.75 * h, y_tres_cuartos)
+        pendiente_ponderada = (1.0 / 3.0) * pendiente_inicial + (2.0 / 3.0) * pendiente_tres_cuartos
+        return y + pendiente_ponderada * h
+
+    def paso_rk3(self, x, y, h):
+        pendiente_1 = self.f(x, y)
+        pendiente_2 = self.f(x + 0.5 * h, y + 0.5 * pendiente_1 * h)
+        pendiente_3 = self.f(x + h, y - pendiente_1 * h + 2.0 * pendiente_2 * h)
+        pendiente_ponderada = (1.0 / 6.0) * (pendiente_1 + 4.0 * pendiente_2 + pendiente_3)
+        return y + pendiente_ponderada * h
+
+    def paso_rk4(self, x, y, h):
+        pendiente_1 = self.f(x, y)
+        pendiente_2 = self.f(x + 0.5 * h, y + 0.5 * pendiente_1 * h)
+        pendiente_3 = self.f(x + 0.5 * h, y + 0.5 * pendiente_2 * h)
+        pendiente_4 = self.f(x + h, y + pendiente_3 * h)
+        pendiente_ponderada = (1.0 / 6.0) * (pendiente_1 + 2.0 * pendiente_2 + 2.0 * pendiente_3 + pendiente_4)
+        return y + pendiente_ponderada * h
+
+    def paso_rk5(self, x, y, h):
+        pendiente_1 = self.f(x, y)
+        pendiente_2 = self.f(x + 0.25 * h, y + 0.25 * pendiente_1 * h)
+        pendiente_3 = self.f(x + 0.25 * h, y + (1.0 / 8.0) * pendiente_1 * h + (1.0 / 8.0) * pendiente_2 * h)
+        pendiente_4 = self.f(x + 0.5 * h, y - 0.5 * pendiente_2 * h + pendiente_3 * h)
+        pendiente_5 = self.f(x + 0.75 * h, y + (3.0 / 16.0) * pendiente_1 * h + (9.0 / 16.0) * pendiente_4 * h)
+        pendiente_6 = self.f(
+            x + h,
+            y - (3.0 / 7.0) * pendiente_1 * h
+              + (2.0 / 7.0) * pendiente_2 * h
+              + (12.0 / 7.0) * pendiente_3 * h
+              - (12.0 / 7.0) * pendiente_4 * h
+              + (8.0 / 7.0) * pendiente_5 * h
+        )
+        pendiente_ponderada = (1.0 / 90.0) * (
+            7.0 * pendiente_1
+            + 32.0 * pendiente_3
+            + 12.0 * pendiente_4
+            + 32.0 * pendiente_5
+            + 7.0 * pendiente_6
+        )
+        return y + pendiente_ponderada * h
+
+    def resolver(self, metodo="rk4", tolerancia=0.01, max_iteraciones=20):
+        x = self.x0
+        y = self.y0
+        lista_x = [x]
+        lista_y = [y]
+
+        for _ in range(self.num_pasos):
+            if metodo == "euler":
+                y = self.paso_euler(x, y, self.h)
+            elif metodo == "heun":
+                y = self.paso_heun(x, y, self.h)
+            elif metodo == "heun_iter":
+                y = self.paso_heun_iter(x, y, self.h, tolerancia=tolerancia, max_iteraciones=max_iteraciones)
+            elif metodo == "punto_medio":
+                y = self.paso_punto_medio(x, y, self.h)
+            elif metodo == "ralston":
+                y = self.paso_ralston(x, y, self.h)
+            elif metodo == "rk3":
+                y = self.paso_rk3(x, y, self.h)
+            elif metodo == "rk4":
+                y = self.paso_rk4(x, y, self.h)
+            elif metodo == "rk5":
+                y = self.paso_rk5(x, y, self.h)
+            else:
+                print("Error: método no reconocido.")
+                return None, None
+
+            x = x + self.h
+            lista_x.append(x)
+            lista_y.append(y)
+
+        return lista_x, lista_y
+
+class SolucionadorSistemaEDO:
+    def __init__(self, t_inicial, estado_inicial, t_final, paso_h):
+        self.t_inicial = t_inicial
+        self.estado_inicial = list(estado_inicial)
+        self.t_final = t_final
+        self.paso_h = paso_h
+        self.num_pasos = int(round((t_final - t_inicial) / paso_h))
+        self.dimension = len(estado_inicial)
+
+    def resolver_euler_explicito(self, funcion_derivadas):
+        t = self.t_inicial
+        estado = list(self.estado_inicial)
+        lista_t = [t]
+        lista_estados = [list(estado)]
+
+        for _ in range(self.num_pasos):
+            derivadas = funcion_derivadas(t, estado)
+            for j in range(self.dimension):
+                estado[j] = estado[j] + derivadas[j] * self.paso_h
+
+            t = t + self.paso_h
+            lista_t.append(t)
+            lista_estados.append(list(estado))
+
+        return lista_t, lista_estados
+
+    def resolver_euler_implicito_lineal(self, matriz_A, resolvedor_lineal=solucionador_automatico):
+        matriz_M = []
+        for i in range(self.dimension):
+            fila = []
+            for j in range(self.dimension):
+                identidad = 1.0 if i == j else 0.0
+                fila.append(identidad - self.paso_h * matriz_A[i][j])
+            matriz_M.append(fila)
+
+        t = self.t_inicial
+        estado = list(self.estado_inicial)
+        lista_t = [t]
+        lista_estados = [list(estado)]
+
+        for _ in range(self.num_pasos):
+            estado = list(resolvedor_lineal(matriz_M, estado))
+            t = t + self.paso_h
+            lista_t.append(t)
+            lista_estados.append(list(estado))
+
+        return lista_t, lista_estados
+
+#Metodos para soluciones de EDOS con condiciones de fronteras
+
+class SolucionadorFronteraDF:
+    """
+    Resuelve ecuaciones de la forma:  u''(x) + factor_u * u(x) = funcion_fuente(x)
+    en el intervalo [inicio_x, fin_x] mediante Diferencias Finitas.
+    """
+
+    def __init__(self, funcion_fuente, inicio_x, fin_x, cantidad_divisiones, factor_u=0.0):
+        self.funcion_fuente = funcion_fuente            # f(x)
+        self.inicio_x = inicio_x                        # Extremo izquierdo 'a'
+        self.fin_x = fin_x                              # Extremo derecho 'b'
+        self.cantidad_divisiones = cantidad_divisiones   # Número de tramos 'n'
+        self.factor_u = factor_u                        # Coeficiente que acompaña a u(x)
+
+        self.ancho_paso = (fin_x - inicio_x) / cantidad_divisiones  # Paso 'h'
+        self.posiciones_x = [
+            inicio_x + indice * self.ancho_paso
+            for indice in range(cantidad_divisiones + 1)
+        ]
+
+    def resolver_dirichlet(self, valor_borde_izquierdo, valor_borde_derecho):
+        """Resuelve cuando se conocen los valores en ambos extremos: u(a) y u(b)."""
+        cantidad_incognitas = self.cantidad_divisiones - 1
+        matriz_sistema = [[0.0] * cantidad_incognitas for _ in range(cantidad_incognitas)]
+        vector_derecho = [0.0] * cantidad_incognitas
+
+        coeficiente_centro = (-2.0 / (self.ancho_paso ** 2)) + self.factor_u
+        coeficiente_vecino = 1.0 / (self.ancho_paso ** 2)
+
+        for fila in range(cantidad_incognitas):
+            indice_nodo = fila + 1
+            posicion_actual = self.posiciones_x[indice_nodo]
+
+            matriz_sistema[fila][fila] = coeficiente_centro
+            vector_derecho[fila] = self.funcion_fuente(posicion_actual)
+
+            if fila > 0:
+                matriz_sistema[fila][fila - 1] = coeficiente_vecino
+            if fila < cantidad_incognitas - 1:
+                matriz_sistema[fila][fila + 1] = coeficiente_vecino
+
+        # Pasamos al lado derecho los valores conocidos de los bordes izquierdo y derecho
+        vector_derecho[0] = vector_derecho[0] - valor_borde_izquierdo * coeficiente_vecino
+        vector_derecho[cantidad_incognitas - 1] = (
+            vector_derecho[cantidad_incognitas - 1] - valor_borde_derecho * coeficiente_vecino
+        )
+
+        resultado = gauss_pivoteo(matriz_sistema, vector_derecho)
+        valores_interiores = [float(valor) for valor in resultado]
+
+        solucion_completa = [valor_borde_izquierdo] + valores_interiores + [valor_borde_derecho]
+        return self.posiciones_x, solucion_completa
+
+    def resolver_neumann_izquierda(self, derivada_borde_izquierdo, valor_borde_derecho, orden=2):
+        """Resuelve cuando se conoce la derivada u'(a) a la izquierda y el valor u(b) a la derecha."""
+        cantidad_incognitas = self.cantidad_divisiones
+        matriz_sistema = [[0.0] * cantidad_incognitas for _ in range(cantidad_incognitas)]
+        vector_derecho = [0.0] * cantidad_incognitas
+
+        coeficiente_centro = (-2.0 / (self.ancho_paso ** 2)) + self.factor_u
+        coeficiente_vecino = 1.0 / (self.ancho_paso ** 2)
+
+        # Primera fila: condición de derivada en el borde izquierdo x_0
+        if orden == 1:
+            matriz_sistema[0][0] = -1.0 / (self.ancho_paso ** 2)
+            matriz_sistema[0][1] = 1.0 / (self.ancho_paso ** 2)
+            vector_derecho[0] = derivada_borde_izquierdo / self.ancho_paso
+        else:
+            # Orden 2 usando punto fantasma x_{-1}
+            matriz_sistema[0][0] = (-1.0 / (self.ancho_paso ** 2)) + (0.5 * self.factor_u)
+            matriz_sistema[0][1] = 1.0 / (self.ancho_paso ** 2)
+            vector_derecho[0] = (0.5 * self.funcion_fuente(self.posiciones_x[0])) + (
+                derivada_borde_izquierdo / self.ancho_paso
+            )
+
+        # Filas siguientes: nodos interiores x_1, x_2, ..., x_{n-1}
+        for fila in range(1, cantidad_incognitas):
+            posicion_actual = self.posiciones_x[fila]
+            matriz_sistema[fila][fila - 1] = coeficiente_vecino
+            matriz_sistema[fila][fila] = coeficiente_centro
+            vector_derecho[fila] = self.funcion_fuente(posicion_actual)
+
+            if fila < cantidad_incognitas - 1:
+                matriz_sistema[fila][fila + 1] = coeficiente_vecino
+
+        # Última fila: pasamos el valor conocido del borde derecho u(b)
+        vector_derecho[cantidad_incognitas - 1] = (
+            vector_derecho[cantidad_incognitas - 1] - valor_borde_derecho * coeficiente_vecino
+        )
+
+        resultado = gauss_pivoteo(matriz_sistema, vector_derecho)
+        valores_calculados = [float(valor) for valor in resultado]
+
+        solucion_completa = valores_calculados + [valor_borde_derecho]
+        return self.posiciones_x, solucion_completa
+
+class MetodoPotencias:
+    """Calcula el autovalor dominante y su autovector asociado mediante el método de potencias."""
+
+    def __init__(self, matriz):
+        self.matriz = [list(fila) for fila in matriz]
+
+    def calcular_dominante(self, vector_inicial, tolerancia=1e-12, max_iteraciones=200):
+        norma_inicial = max(abs(float(valor)) for valor in vector_inicial)
+        vector_actual = [float(valor) / norma_inicial for valor in vector_inicial]
+
+        autovalor_anterior = 0.0
+        autovalor_actual = 0.0
+        error_relativo = 1.0
+        iteracion = 0
+        historial_autovalores = []
+
+        while iteracion < max_iteraciones and error_relativo > tolerancia:
+            vector_multiplicado = matriz_por_vector(self.matriz, vector_actual)
+
+            # Estimación del autovalor usando el cociente de Rayleigh
+            numerador = producto_escalar(vector_multiplicado, vector_actual)
+            denominador = producto_escalar(vector_actual, vector_actual)
+            autovalor_actual = float(numerador / denominador)
+            historial_autovalores.append(autovalor_actual)
+
+            # Normalización por la componente de mayor valor absoluto
+            norma_infinita = max(abs(float(valor)) for valor in vector_multiplicado)
+            vector_actual = [float(valor) / norma_infinita for valor in vector_multiplicado]
+
+            iteracion = iteracion + 1
+            if iteracion > 1 and autovalor_actual != 0.0:
+                error_relativo = abs((autovalor_actual - autovalor_anterior) / autovalor_actual)
+
+            autovalor_anterior = autovalor_actual
+
+        return autovalor_actual, vector_actual, historial_autovalores
